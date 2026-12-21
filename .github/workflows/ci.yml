@@ -1,0 +1,40 @@
+name: Build and verify
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sdk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet restore
+      - run: dotnet format --verify-no-changes --no-restore
+      - run: dotnet build -c Release --no-restore
+      - run: dotnet run --project tools/OpenApi -c Release --no-build -- check
+      - run: dotnet test -c Release --no-build -p:CollectCoverage=true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage
+          path: artifacts/coverage.cobertura.xml
+          if-no-files-found: error
+          retention-days: 7
+      - run: dotnet pack src/CloudPrint -c Release --no-build -o artifacts
+      - name: Verify README and console examples against the local package
+        run: bash tests/verify-package.sh
+      - name: Check public contract drift
+        if: github.event_name != 'pull_request'
+        run: |
+          curl -fsS --retry 2 --max-time 30 https://public-api.cloudprint.me/openapi.json -o "$RUNNER_TEMP/public.json"
+          diff -u <(jq -S . tests/CloudPrint.Tests/openapi.json) <(jq -S . "$RUNNER_TEMP/public.json")
+        shell: bash

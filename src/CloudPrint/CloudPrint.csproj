@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsPackable>true</IsPackable>
+    <PackageId>CloudPrint</PackageId>
+    <Version>0.1.0</Version>
+    <Authors>CloudPrint</Authors>
+    <Description>Print PDFs and RAW labels, connect customer accounts and manage CloudPrint installations from .NET.</Description>
+    <PackageTags>CloudPrint;printing;pdf;zpl;tspl;cpcl;escpos</PackageTags>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageProjectUrl>https://github.com/cloudprint-me/cloudprint-dotnet</PackageProjectUrl>
+    <RepositoryType>git</RepositoryType>
+    <RepositoryUrl>https://github.com/cloudprint-me/cloudprint-dotnet.git</RepositoryUrl>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <EnableSourceControlManagerQueries>false</EnableSourceControlManagerQueries>
+    <PublishRepositoryUrl>false</PublishRepositoryUrl>
+    <DebugType>embedded</DebugType>
+    <PathMap>$(MSBuildProjectDirectory)=src/CloudPrint</PathMap>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Include="../../LICENSE" Pack="true" PackagePath="/" />
+    <None Include="../../README.md" Pack="true" PackagePath="/" />
+  </ItemGroup>
+</Project>
