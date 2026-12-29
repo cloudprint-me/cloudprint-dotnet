@@ -1,0 +1,100 @@
+name: Publish to NuGet
+
+on:
+  repository_dispatch:
+    types: [publish-nuget]
+
+permissions: {}
+
+concurrency:
+  group: nuget-release
+  cancel-in-progress: false
+
+env:
+  VERSION: ${{ github.event.client_payload.version }}
+  COMMIT: ${{ github.event.client_payload.commit }}
+  SHA256: ${{ github.event.client_payload.sha256 }}
+
+jobs:
+  build:
+    if: &authorized >-
+      github.repository == 'cloudprint-me/cloudprint-dotnet' &&
+      github.actor == 'cloudprint-bot[bot]' &&
+      github.triggering_actor == github.actor &&
+      github.event.sender.id == 371796268 &&
+      github.ref == 'refs/heads/main' &&
+      github.sha == github.event.client_payload.commit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - &verify-release
+        name: Verify the dispatch, main and release tag
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^(0|[1-9][0-9]*)[.](0|[1-9][0-9]*)[.](0|[1-9][0-9]*)$ ]] || exit 1
+          [[ "$COMMIT" =~ ^[0-9a-f]{40}$ && "$COMMIT" == "$GITHUB_SHA" && "$GITHUB_ACTOR_ID" == 371796268 ]] || exit 1
+          [[ "$SHA256" =~ ^[0-9a-f]{64}$ ]] || exit 1
+          jq -e --arg version "$VERSION" --arg commit "$COMMIT" --arg sha256 "$SHA256" '
+            .client_payload == {version: $version, commit: $commit, sha256: $sha256}
+          ' "$GITHUB_EVENT_PATH" >/dev/null
+          tag="refs/tags/v$VERSION"
+          refs=$(git ls-remote --exit-code --refs --sort=refname \
+            "https://github.com/$GITHUB_REPOSITORY.git" refs/heads/main "$tag")
+          test "$refs" = "$(printf '%s\trefs/heads/main\n%s\t%s' "$COMMIT" "$COMMIT" "$tag")"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Reproduce the NuGet package
+        run: |
+          mkdir artifacts
+          docker run --rm --network none --platform linux/amd64 \
+            --volume "$GITHUB_WORKSPACE:/project:ro" --volume "$GITHUB_WORKSPACE/artifacts:/artifacts" \
+            --workdir /build mcr.microsoft.com/dotnet/sdk:10.0.403@sha256:212fe4cb74627d5adf9817a4088906ae3edff1bd853bb27565d4b46731efe61e \
+            sh -ec 'cp -R /project/src /project/Directory.Build.props /project/global.json /project/icon.png /project/LICENSE /project/README.md .
+              dotnet pack src/CloudPrint -c Release -o /artifacts'
+      - &verify-package
+        name: Verify the package name and digest
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob dotglob
+          files=(artifacts/*)
+          package="artifacts/CloudPrint.$VERSION.nupkg"
+          [[ ${#files[@]} == 1 && "${files[0]}" == "$package" && -f "$package" && ! -L "$package" ]] || exit 1
+          echo "$SHA256  $package" | sha256sum --check -
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nuget-package
+          path: artifacts/CloudPrint.${{ env.VERSION }}.nupkg
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    needs: build
+    if: *authorized
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: nuget
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: nuget-package
+          path: artifacts
+      - *verify-release
+      - *verify-package
+      - uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1.2.0
+        id: login
+        with:
+          user: ${{ vars.NUGET_USER }}
+      - name: Publish the verified package
+        env:
+          NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
+        run: |
+          dotnet nuget push "artifacts/CloudPrint.$VERSION.nupkg" \
+            --source https://api.nuget.org/v3/index.json --api-key "$NUGET_API_KEY"

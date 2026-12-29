@@ -14,6 +14,9 @@ if [[ ${#packages[@]} != 1 || ! -s "artifacts/CloudPrint.$version.nupkg" ]]; the
 fi
 dotnet new console -f net10.0 --no-restore -o "$project"
 dotnet add "$project" package CloudPrint --version "$version" --source "$PWD/artifacts"
+for asset in README.md LICENSE icon.png; do
+  cmp "$asset" "$NUGET_PACKAGES/cloudprint/$version/$asset"
+done
 awk -v dir="$project" '
   FNR == 1 {
     if (NR > 1 && (!examples || out != "")) exit 1
