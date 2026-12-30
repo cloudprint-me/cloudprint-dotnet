@@ -4,7 +4,7 @@
     <PackageId>CloudPrint</PackageId>
     <Version>0.1.0</Version>
     <Authors>CloudPrint</Authors>
-    <Description>Print PDFs, labels and receipts from C# and .NET. Discover printers, track print jobs and manage customer accounts with CloudPrint.</Description>
+    <Description>Official CloudPrint .NET SDK for remote printing. Print PDFs, ZPL labels and receipts on local printers from your C# application.</Description>
     <PackageTags>CloudPrint;printing;cloud-printing;remote-printing;printers;pdf;shipping-labels;receipts;thermal;raw;zpl;tspl;cpcl;escpos;csharp;c#;dotnet;sdk</PackageTags>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageProjectUrl>https://github.com/cloudprint-me/cloudprint-dotnet</PackageProjectUrl>
